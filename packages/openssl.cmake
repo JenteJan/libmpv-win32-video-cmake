@@ -4,6 +4,9 @@ ExternalProject_Add(openssl
         zstd
         brotli
     GIT_REPOSITORY https://github.com/openssl/openssl.git
+    # pinned: master from 2026-11-24 (cf792927c) declares the exported parameter names
+    # __declspec(dllimport) on Windows even for no-shared builds, which aarch64 cannot link
+    GIT_TAG 888fa4ed34b478cb4c39eef0281b9c5e7e223227
     SOURCE_DIR ${SOURCE_LOCATION}
     GIT_CLONE_FLAGS "--sparse --filter=tree:0"
     GIT_CLONE_POST_COMMAND "sparse-checkout set --no-cone /* !test"
