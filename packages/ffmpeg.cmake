@@ -305,6 +305,15 @@ ExternalProject_Add(ffmpeg
         --disable-filters
         --enable-filter=overlay
         --enable-filter=equalizer
+        --enable-filter=acompressor
+        --enable-filter=alimiter
+        --enable-filter=dynaudnorm
+        --enable-filter=loudnorm
+        --enable-filter=volume
+        --enable-filter=pan
+        --enable-filter=aformat
+        --enable-filter=aresample
+        --enable-filter=anull
         --disable-parsers
         --enable-parser=h263
         --enable-parser=h264
