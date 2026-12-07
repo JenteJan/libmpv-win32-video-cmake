@@ -177,6 +177,8 @@ jobs:
             # These mpv dependencies are excluded from the upstream update target.
             ninja -C build_$BIT curl-download libsixel-download
             ninja -C build_$BIT curl-fullclean libsixel-fullclean
+            # Every package source on its revision from packages/pins.txt (the 20261123 trees).
+            bash scripts/pin-sources.sh build_$BIT
           else
             for source in "$PWD"/src_packages/*; do
               [[ -d "$source/.git" ]] || continue
