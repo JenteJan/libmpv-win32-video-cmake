@@ -3,8 +3,8 @@ ExternalProject_Add(vulkan-header
     SOURCE_DIR ${SOURCE_LOCATION}
     GIT_CLONE_FLAGS "--filter=tree:0"
     UPDATE_COMMAND ""
-    GIT_REMOTE_NAME origin
-    GIT_TAG main
+    # pinned: FFmpeg n9.1 does not build against Vulkan-Headers main after 2026-11
+    GIT_TAG d277a0a3cda9c682708c93279f0c72cd6b0ae3f3
     CONFIGURE_COMMAND ${EXEC} CONF=1 cmake -H<SOURCE_DIR> -B<BINARY_DIR>
         -G Ninja
         -DCMAKE_BUILD_TYPE=Release
