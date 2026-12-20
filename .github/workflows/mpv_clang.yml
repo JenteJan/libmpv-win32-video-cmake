@@ -130,13 +130,16 @@ jobs:
 
       - name: Preparing pinned sources
         run: |
+          # mpv comes from its pin in packages/pins.txt, FFmpeg from its release tag.
+          mpv_pin=$(awk '$1 == "mpv" {print $2}' packages/pins.txt)
+          [[ "$mpv_pin" =~ ^[0-9a-f]{40}$ ]]
           for package in mpv ffmpeg; do
             if [[ $package == mpv ]]; then
               url=https://github.com/mpv-player/mpv.git
-              tag=v0.42.0
+              ref=$mpv_pin
             else
               url=https://github.com/FFmpeg/FFmpeg.git
-              tag=n9.1
+              ref=refs/tags/n9.1
             fi
             source="$PWD/src_packages/$package"
             test ! -L "$PWD/src_packages"
@@ -145,9 +148,9 @@ jobs:
             if [[ ! -d "$source/.git" ]]; then
               git clone --filter=tree:0 --no-checkout "$url" "$source"
             fi
-            git -C "$source" fetch --filter=tree:0 "$url" "refs/tags/$tag"
+            git -C "$source" fetch --filter=tree:0 "$url" "$ref"
             if [[ $package == mpv ]]; then
-              test "$(git -C "$source" rev-parse 'FETCH_HEAD^{commit}')" = b0841e8c4d156b8403dc1876c4cbd9011eb583f3
+              test "$(git -C "$source" rev-parse 'FETCH_HEAD^{commit}')" = "$mpv_pin"
             fi
             git -C "$source" -c core.autocrlf=false checkout --force --detach 'FETCH_HEAD^{commit}'
             git -C "$source" clean -ffdx
@@ -173,6 +176,9 @@ jobs:
           COMPARISON_CACHE_RUN: ${{ inputs.comparison_cache_run }}
         run: |
           if [[ -z "$COMPARISON_CACHE_RUN" ]]; then
+            # A recipe's repository can move (game-music-emu left bitbucket); cached sources
+            # keep their old remote, so point them at the recipe's before fetching.
+            bash scripts/sync-remotes.sh
             ninja -C build_$BIT update
             # These mpv dependencies are excluded from the upstream update target.
             ninja -C build_$BIT curl-download libsixel-download
@@ -212,8 +218,11 @@ jobs:
             done
           fi
           ninja -C build_$BIT spirv-cross-fullclean
-          test "$(git -C src_packages/mpv rev-parse HEAD)" = b0841e8c4d156b8403dc1876c4cbd9011eb583f3
+          test "$(git -C src_packages/mpv rev-parse HEAD)" = "$(awk '$1 == "mpv" {print $2}' packages/pins.txt)"
           ninja -C build_$BIT mpv
+          # Every pinned source the build used sits on its pin, plus at most its recipe's own
+          # git-am patch commits (those get a new hash per run; their trees do not change).
+          bash scripts/check-pins.sh
 
       - name: Packaging mpv
         run: |
@@ -285,6 +294,7 @@ jobs:
               return {'guid': str(uuid.UUID(bytes_le=identity[0])), 'age': identity[1], 'imports': imports}
 
           root = pathlib.Path.cwd()
+          pins = dict(line.split()[:2] for line in (root / 'packages/pins.txt').read_text().splitlines() if line.strip() and not line.startswith('#'))
           bit = os.environ['BIT']
           arch = {'x86_64': 'x86_64', 'x86_64_v3': 'x86_64-v3', 'aarch64': 'aarch64'}[bit]
           release = root / ('release_' + bit)
@@ -293,7 +303,7 @@ jobs:
           dates = set()
           hashes = {}
           for archive in archives:
-              match = re.fullmatch(r'mpv-(dev|debug)-' + re.escape(arch) + r'-(\d{8})-git-b0841e8c4d\.7z', archive.name)
+              match = re.fullmatch(r'mpv-(dev|debug)-' + re.escape(arch) + r'-(\d{8})-git-' + re.escape(pins['mpv'][:10]) + r'\.7z', archive.name)
               assert match, archive.name
               dates.add(match[2])
               listing = subprocess.check_output(['7z', 'l', '-slt', str(archive)], text=True).split('----------', 1)[1]
@@ -320,7 +330,7 @@ jobs:
                   dependencies[repo.name] = subprocess.check_output(['git', '-C', str(repo), 'rev-parse', 'HEAD'], text=True).strip()
                   dependency_trees[repo.name] = subprocess.check_output(['git', '-C', str(repo), 'rev-parse', 'HEAD^{tree}'], text=True).strip()
           patches = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((root / 'packages').glob('*.patch'))}
-          metadata = {'run_id': int(os.environ['GITHUB_RUN_ID']), 'run_attempt': int(os.environ['GITHUB_RUN_ATTEMPT']), 'source_sha': source, 'architecture': bit, 'date': dates.pop(), 'mpv': 'v0.42.0', 'ffmpeg': 'n9.1', 'archives': hashes, 'dependencies': dependencies, 'dependency_trees': dependency_trees, 'comparison_cache_run': os.environ['COMPARISON_CACHE_RUN'], 'patches': patches, 'toolchain': tools, 'pdb': identity}
+          metadata = {'run_id': int(os.environ['GITHUB_RUN_ID']), 'run_attempt': int(os.environ['GITHUB_RUN_ATTEMPT']), 'source_sha': source, 'architecture': bit, 'date': dates.pop(), 'mpv': pins['mpv'], 'ffmpeg': 'n9.1', 'archives': hashes, 'dependencies': dependencies, 'dependency_trees': dependency_trees, 'pins': pins, 'comparison_cache_run': os.environ['COMPARISON_CACHE_RUN'], 'patches': patches, 'toolchain': tools, 'pdb': identity}
           (release / ('build-' + bit + '.json')).write_text(json.dumps(metadata, indent=2) + '\n')
           (release / ('SHA256SUMS-' + bit)).write_text(''.join(digest + '  ' + name + '\n' for name, digest in hashes.items()))
           PY
@@ -421,6 +431,10 @@ jobs:
             const {execFileSync} = require('node:child_process');
             const assert = require('node:assert/strict');
             const {owner, repo} = context.repo;
+            const {data: pinsFile} = await github.rest.repos.getContent({owner, repo, path: 'packages/pins.txt', ref: process.env.SOURCE_SHA});
+            const pins = Object.fromEntries(Buffer.from(pinsFile.content, 'base64').toString('utf8').split(/\r?\n/).filter(line => line.trim() && !line.startsWith('#')).map(line => line.split(/\s+/).slice(0, 2)));
+            assert.match(pins.mpv, /^[0-9a-f]{40}$/);
+            const mpvShort = pins.mpv.slice(0, 10);
             const input = process.env.BUILD_RUN_ID;
             assert.match(input, /^[1-9][0-9]*$/);
             const run_id = Number(input);
@@ -460,8 +474,8 @@ jobs:
                 fs.writeFileSync(zip, bytes);
                 const entries = execFileSync('unzip', ['-Z1', zip], {encoding: 'utf8'}).trim().split(/\r?\n/);
                 const allowed = name.endsWith('-debug')
-                  ? new RegExp(`^mpv-debug-${arch}-[0-9]{8}-git-b0841e8c4d\\.7z$`)
-                  : new RegExp(`^(mpv-dev-${arch}-[0-9]{8}-git-b0841e8c4d\\.7z|build-${bit}\\.json|SHA256SUMS-${bit})$`);
+                  ? new RegExp(`^mpv-debug-${arch}-[0-9]{8}-git-${mpvShort}\\.7z$`)
+                  : new RegExp(`^(mpv-dev-${arch}-[0-9]{8}-git-${mpvShort}\\.7z|build-${bit}\\.json|SHA256SUMS-${bit})$`);
                 assert.equal(entries.length, name.endsWith('-debug') ? 1 : 3);
                 assert.equal(new Set(entries).size, entries.length);
                 assert(entries.every(entry => allowed.test(entry)), `Unexpected artifact files: ${name}`);
@@ -476,10 +490,10 @@ jobs:
               assert.equal(metadata.source_sha, run.head_sha, 'Source differs from the build run SHA');
               assert.equal(metadata.architecture, bit);
               assert.match(metadata.date, /^[0-9]{8}$/);
-              assert.equal(metadata.mpv, 'v0.42.0');
+              assert.equal(metadata.mpv, pins.mpv);
               assert.equal(metadata.ffmpeg, 'n9.1');
-              assert.equal(metadata.dependencies.mpv, 'b0841e8c4d156b8403dc1876c4cbd9011eb583f3');
-              const expected = ['dev', 'debug'].map(kind => `mpv-${kind}-${arch}-${metadata.date}-git-b0841e8c4d.7z`);
+              assert.equal(metadata.dependencies.mpv, pins.mpv);
+              const expected = ['dev', 'debug'].map(kind => `mpv-${kind}-${arch}-${metadata.date}-git-${mpvShort}.7z`);
               assert.deepEqual(Object.keys(metadata.archives).sort(), [...expected].sort());
               assert.deepEqual(extracted.filter(name => name.endsWith('.7z')).sort(), [...expected].sort());
               const sums = [];
