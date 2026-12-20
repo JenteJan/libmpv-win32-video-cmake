@@ -12,9 +12,9 @@ for recipe in "$root"/packages/*.cmake; do
     package=$(basename "$recipe" .cmake)
     source=$src/$package
     [[ -d "$source/.git" ]] || continue
-    mapfile -t urls < <(awk '$1 == "GIT_REPOSITORY" {print $2}' "$recipe")
+    mapfile -t urls < <(awk '{sub(/\r$/, "")} $1 == "GIT_REPOSITORY" {print $2}' "$recipe")
     (( ${#urls[@]} == 1 )) || continue
-    remote=$(awk '$1 == "GIT_REMOTE_NAME" {print $2}' "$recipe")
+    remote=$(awk '{sub(/\r$/, "")} $1 == "GIT_REMOTE_NAME" {print $2}' "$recipe")
     remote=${remote:-origin}
     current=$(git -C "$source" remote get-url "$remote" 2>/dev/null || true)
     if [[ -n "$current" && "$current" != "${urls[0]}" ]]; then
