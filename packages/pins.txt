@@ -1,6 +1,9 @@
 # Exact source revisions of every package: the trees media-kit's 20261123 release was built
 # from (its build-x86_64.json), as a base before each recipe's own patches.
 # Applied in CI by scripts/pin-sources.sh after 'ninja update'. Format: <package> <commit>
+# Moved on since: mpv (master, client API 2.7), libplacebo (the revision the macOS build
+# uses, with the rectangle-texture fix) and game-music-emu (its repository moved to GitHub).
+# scripts/check-pins.sh verifies the sources after the build.
 amf-headers 57ee0cfb0e1a08d9041f77435653794c1b012be0
 aom d7627a804ef24908f5ba7cb711ff32f5d50c980f
 avisynth-headers 21fdc997f9724b994896ba5520ddf64d677976b3
@@ -16,7 +19,7 @@ ffmpeg 74e4393595cf2b5857f0da925c4e0dd74ea306e5
 fontconfig 3e9035e505c675dcbfcf2e4bdaae69b1313b1d5b
 freetype2 504159f2735e26d36f1f87e600d245e1f559f9de
 fribidi 15393e4937aa95bcf865d92143735746aeb654fa
-game-music-emu a5216b1dafe476b6de36a316a151c64df575197a
+game-music-emu 8238afd9503a59ffcec0e2685584d5ce819ad7c6
 glslang 6334e1549a49989e04b5329a6a39a328247fd6ed
 graphengine b23cbce403f019888f8328e7f69c028352e349d1
 harfbuzz 0342cc2b836e6b8b392826a705d66b0f0e864852
@@ -35,7 +38,7 @@ libjpeg 16317632aaee2fad65c979d3c61b0f2ecf6094ec
 libjxl 12e4bf4087bcfc2a936596cade001f6a1f30b9ef
 libmodplug a52647673746f5ba944bf3cc09be8ccb51cc9db5
 libmysofa 648eed03472e6720a1ea45d1a1f86c4efb569ff9
-libplacebo 70c50593b8d6e7551ebc16ecfd4b48b2cdfd9200
+libplacebo 4cae5a1bdc32084b4757eca9906433d56f3aa3d4
 libpng e88e1735a26788df76a570c59d1183c883e71401
 libpsl 88331dae18f1824ab033f7e77880cf65814fc21a
 libsamplerate 0844c208f683527c08ea8a80acc13b398aa9c8bf
@@ -54,7 +57,7 @@ libxml2 21c8223ac091b81d5914c52eb20b1b063e29cb92
 libzimg 9806db428022893543121c94c7069263cd92a71a
 libzvbi 34bb6f660c5c1bacd4a66cc7b22311e4ca3c1ab5
 luajit 2769af8852a4b32687dfdfc55040c4cb4e6a8417
-mpv b0841e8c4d156b8403dc1876c4cbd9011eb583f3
+mpv ec87451370bfe19ad36976bc27658cce1648828d
 mpv-packaging 1c534ce8c21fab0be2a394ad73decc15e015693e
 mujs a968144dcf3516635e3cb02d1849ccb4401d3668
 nghttp2 03fe9f52bfddb89b758d5e7ed0f4103b8c60a937
